@@ -1,217 +1,439 @@
-/*
- * MODELO DE JOGO — Jogos VR
- * -------------------------
- * Este arquivo é seu. Troque a lógica, o placar e as regras.
- * O que NÃO deve mudar é o contrato com o portal, explicado abaixo.
- */
-(function () {
-  "use strict";
+// Elementos da tela que vamos controlar
+const telaCanvas = document.getElementById("tela-jogo");
+const contexto = telaCanvas.getContext("2d");
 
-  // 1. Configuração: mude à vontade.
-  var CONFIG = {
-    rounds: 10,
-    title: "Clique no Alvo",
-  };
+const indicadorRodada = document.getElementById("indicador-rodada");
+const indicadorPontos = document.getElementById("indicador-pontos");
+const nomeLugarEl = document.getElementById("nome-lugar");
+const botaoTema = document.getElementById("botao-tema");
 
-  var state = {
-    score: 0,
-    round: 0,
-    startedAt: null,
-    finished: false,
-    timerId: null,
-  };
+const telaInicio = document.getElementById("tela-inicio");
+const caixaFeedback = document.getElementById("caixa-feedback");
+const tituloFeedback = document.getElementById("titulo-feedback");
+const textoFeedback = document.getElementById("texto-feedback");
+const telaFim = document.getElementById("tela-fim");
+const resumoFinal = document.getElementById("resumo-final");
 
-  var els = {
-    board: document.getElementById("board"),
-    score: document.getElementById("score"),
-    total: document.getElementById("total"),
-    timer: document.getElementById("timer"),
-    hint: document.getElementById("start-hint"),
-    restart: document.getElementById("restart"),
-    result: document.getElementById("result"),
-    resultText: document.getElementById("result-text"),
-    playAgain: document.getElementById("play-again"),
-  };
+const botaoComecar = document.getElementById("botao-comecar");
+const botaoProximo = document.getElementById("botao-proximo");
+const botaoReiniciar = document.getElementById("botao-reiniciar");
 
-  // 2. Avisa o portal que o jogo carregou.
+// Lista das 10 rodadas (vai ficando mais difícil aos poucos)
+const desafios = [
+  {
+    lugar: "Brasil",
+    correta: "Brasília",
+    erradas: ["Rio de Janeiro", "São Paulo"],
+    explicacao: "Brasília é a capital federal do Brasil desde 1960."
+  },
+  {
+    lugar: "Argentina",
+    correta: "Buenos Aires",
+    erradas: ["Santiago", "Montevidéu"],
+    explicacao: "Buenos Aires fica às margens do Rio da Prata e é a capital da Argentina."
+  },
+  {
+    lugar: "Estado do Amazonas",
+    correta: "Manaus",
+    erradas: ["Belém", "Porto Velho"],
+    explicacao: "Manaus é a capital do Amazonas, no coração da Floresta Amazônica."
+  },
+  {
+    lugar: "França",
+    correta: "Paris",
+    erradas: ["Londres", "Madri"],
+    explicacao: "Paris é a capital da França, famosa pela Torre Eiffel."
+  },
+  {
+    lugar: "Estado da Bahia",
+    correta: "Salvador",
+    erradas: ["Recife", "Fortaleza"],
+    explicacao: "Salvador é a capital da Bahia e foi a primeira capital do Brasil."
+  },
+  {
+    lugar: "Japão",
+    correta: "Tóquio",
+    erradas: ["Pequim", "Seul"],
+    explicacao: "Tóquio é a capital do Japão e uma das maiores metrópoles do mundo."
+  },
+  {
+    lugar: "Estado do Paraná",
+    correta: "Curitiba",
+    erradas: ["Florianópolis", "Porto Alegre"],
+    explicacao: "Curitiba é a capital do Paraná, na Região Sul do Brasil."
+  },
+  {
+    lugar: "Egito",
+    correta: "Cairo",
+    erradas: ["Nairobi", "Casablanca"],
+    explicacao: "O Cairo é a capital do Egito, localizada perto do Rio Nilo."
+  },
+  {
+    lugar: "Canadá",
+    correta: "Ottawa",
+    erradas: ["Toronto", "Vancouver"],
+    explicacao: "Embora Toronto seja maior, Ottawa é a capital oficial do Canadá."
+  },
+  {
+    lugar: "Austrália",
+    correta: "Camberra",
+    erradas: ["Sydney", "Melbourne"],
+    explicacao: "Camberra foi planejada para ser a capital da Austrália entre Sydney e Melbourne."
+  }
+];
+
+// Configurações do tabuleiro em grade
+const tamanhoGrade = 25;
+const colunas = telaCanvas.width / tamanhoGrade; // 24 colunas
+const linhas = telaCanvas.height / tamanhoGrade;  // 16 linhas
+
+// Variáveis de estado do jogo
+let cobrinha = [];
+let direcao = { x: 1, y: 0 };
+let proximaDirecao = { x: 1, y: 0 };
+let opcoesNoMapa = [];
+let rodadaAtual = 0;
+let pontos = 0;
+let jogoRodando = false;
+let tempoInicio = 0;
+let intervaloLoop = null;
+
+// Verifica se o usuário prefere menos animação no sistema
+const prefereMenosAnimacao = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// --- INTEGRAÇÃO COM O PORTAL (Contrato vrgame) ---
+function avisarAlturaPortal() {
+  const altura = document.documentElement.scrollHeight;
+  window.parent.postMessage({ type: "vrgame:resize", height: altura }, "*");
+}
+
+window.addEventListener("load", () => {
   window.parent.postMessage({ type: "vrgame:ready" }, "*");
+  avisarAlturaPortal();
+  desenharCenario();
+});
 
-  function formatTime(ms) {
-    return (ms / 1000).toFixed(1).replace(".", ",") + "s";
+window.addEventListener("resize", avisarAlturaPortal);
+
+window.addEventListener("message", (evento) => {
+  const dados = evento.data;
+  if (!dados || typeof dados !== "object") return;
+
+  if (dados.type === "vrgame:theme") {
+    aplicarTema(dados.theme === "dark");
   }
 
-  function startTimer() {
-    if (state.startedAt) return;
-    state.startedAt = Date.now();
-    state.timerId = window.setInterval(function () {
-      els.timer.textContent = formatTime(Date.now() - state.startedAt);
-    }, 100);
+  if (dados.type === "vrgame:fullscreen") {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
   }
+});
 
-  function stopTimer() {
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
+// Alternância de tema claro e escuro
+function aplicarTema(escuro) {
+  if (escuro) {
+    document.body.classList.add("tema-escuro");
+    botaoTema.textContent = "Tema Claro";
+  } else {
+    document.body.classList.remove("tema-escuro");
+    botaoTema.textContent = "Tema Escuro";
+  }
+  desenharJogo();
+}
+
+botaoTema.addEventListener("click", () => {
+  const estaEscuro = document.body.classList.contains("tema-escuro");
+  aplicarTema(!estaEscuro);
+});
+
+// --- LÓGICA PRINCIPAL DO JOGO ---
+function iniciarJogo() {
+  rodadaAtual = 0;
+  pontos = 0;
+  tempoInicio = Date.now();
+  cobrinha = [
+    { x: 6, y: 8 },
+    { x: 5, y: 8 },
+    { x: 4, y: 8 }
+  ];
+  direcao = { x: 1, y: 0 };
+  proximaDirecao = { x: 1, y: 0 };
+
+  telaInicio.classList.add("escondido");
+  telaFim.classList.add("escondido");
+  caixaFeedback.classList.add("escondido");
+
+  prepararRodada();
+  avisarAlturaPortal();
+}
+
+function prepararRodada() {
+  const desafio = desafios[rodadaAtual];
+  indicadorRodada.textContent = `Rodada: ${rodadaAtual + 1}/${desafios.length}`;
+  indicadorPontos.textContent = `Pontos: ${pontos}`;
+  nomeLugarEl.textContent = desafio.lugar;
+
+  // Centraliza a cobrinha no começo de cada rodada para evitar colisões injustas
+  const tamanhoAtual = cobrinha.length;
+  cobrinha = [];
+  for (let i = 0; i < tamanhoAtual; i++) {
+    cobrinha.push({ x: Math.max(2, 6 - i), y: 8 });
+  }
+  direcao = { x: 1, y: 0 };
+  proximaDirecao = { x: 1, y: 0 };
+
+  // Cria as 3 opções de resposta espalhadas pelo mapa
+  const alternativas = [
+    { texto: desafio.correta, certa: true },
+    { texto: desafio.erradas[0], certa: false },
+    { texto: desafio.erradas[1], certa: false }
+  ];
+
+  // Embaralha as opções
+  alternativas.sort(() => Math.random() - 0.5);
+
+  // Posições fixas bem espaçadas para caber o texto com clareza
+  const posicoes = [
+    { x: 18, y: 3 },
+    { x: 18, y: 12 },
+    { x: 11, y: 8 }
+  ];
+
+  opcoesNoMapa = alternativas.map((alt, indice) => ({
+    texto: alt.texto,
+    certa: alt.certa,
+    x: posicoes[indice].x,
+    y: posicoes[indice].y
+  }));
+
+  jogoRodando = true;
+  iniciarLoop();
+}
+
+function iniciarLoop() {
+  clearInterval(intervaloLoop);
+  // A velocidade aumenta aos poucos conforme a rodada avança (mais suave se houver preferência por menos animação)
+  const velocidadeBase = prefereMenosAnimacao ? 260 : 210;
+  const reducaoPorRodada = prefereMenosAnimacao ? 4 : 8;
+  const tempoPasso = Math.max(120, velocidadeBase - rodadaAtual * reducaoPorRodada);
+
+  intervaloLoop = setInterval(atualizarJogo, tempoPasso);
+}
+
+function atualizarJogo() {
+  if (!jogoRodando) return;
+
+  direcao = proximaDirecao;
+  const cabeca = {
+    x: cobrinha[0].x + direcao.x,
+    y: cobrinha[0].y + direcao.y
+  };
+
+  // Atravessa as bordas do mapa-múndi (como um globo!)
+  if (cabeca.x < 0) cabeca.x = colunas - 1;
+  if (cabeca.x >= colunas) cabeca.x = 0;
+  if (cabeca.y < 0) cabeca.y = linhas - 1;
+  if (cabeca.y >= linhas) cabeca.y = 0;
+
+  cobrinha.unshift(cabeca);
+
+  // Verifica se a cabeça da cobrinha encostou em alguma capital
+  let comeuOpcao = null;
+  for (const opcao of opcoesNoMapa) {
+    const distanciaX = Math.abs(cabeca.x - opcao.x);
+    const distanciaY = Math.abs(cabeca.y - opcao.y);
+    if (distanciaX <= 1 && distanciaY <= 0) {
+      comeuOpcao = opcao;
+      break;
     }
   }
 
-  function spawnTarget() {
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-
-    var size = 64;
-    var maxX = Math.max(0, els.board.clientWidth - size - 8);
-    var maxY = Math.max(0, els.board.clientHeight - size - 8);
-
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "target";
-    button.setAttribute("aria-label", "Alvo " + (state.round + 1));
-    button.style.left = 4 + Math.random() * maxX + "px";
-    button.style.top = 4 + Math.random() * maxY + "px";
-    button.addEventListener("click", hitTarget);
-    els.board.appendChild(button);
-    button.focus();
+  if (comeuOpcao) {
+    jogoRodando = false;
+    clearInterval(intervaloLoop);
+    tratarResposta(comeuOpcao);
+  } else {
+    // Remove a ponta da cauda se não comeu nada
+    cobrinha.pop();
   }
 
-  function hitTarget() {
-    if (state.finished) return;
-    startTimer();
+  desenharJogo();
+}
 
-    state.score += 1;
-    state.round += 1;
-    els.score.textContent = String(state.score);
+function tratarResposta(opcaoEscolhida) {
+  const desafio = desafios[rodadaAtual];
 
-    if (state.round >= CONFIG.rounds) {
-      finish();
-      return;
-    }
-
-    spawnTarget();
+  if (opcaoEscolhida.certa) {
+    pontos += 10;
+    tituloFeedback.textContent = "Acertou! (+10 pontos)";
+    tituloFeedback.style.color = "var(--cor-acerto)";
+    textoFeedback.textContent = desafio.explicacao;
+  } else {
+    // Perde 5 pontos (sem ficar negativo) e remove o crescimento extra
+    pontos = Math.max(0, pontos - 5);
+    cobrinha.pop();
+    tituloFeedback.textContent = `Ops! Você escolheu ${opcaoEscolhida.texto}.`;
+    tituloFeedback.style.color = "var(--cor-erro)";
+    textoFeedback.textContent = `A capital correta de ${desafio.lugar} é ${desafio.correta}. ${desafio.explicacao}`;
   }
 
-  function finish() {
-    state.finished = true;
-    stopTimer();
-    var timeMs = state.startedAt ? Date.now() - state.startedAt : 0;
+  indicadorPontos.textContent = `Pontos: ${pontos}`;
+  caixaFeedback.classList.remove("escondido");
+  avisarAlturaPortal();
+}
 
-    els.result.hidden = false;
-    els.resultText.textContent =
-      "Você acertou " +
-      state.score +
-      " de " +
-      CONFIG.rounds +
-      " alvos em " +
-      formatTime(timeMs) +
-      ".";
+function avancarRodada() {
+  caixaFeedback.classList.add("escondido");
+  rodadaAtual++;
 
-    // 3. Avisa o portal que a partida terminou e envia o resultado.
-    window.parent.postMessage(
-      {
-        type: "vrgame:finish",
-        score: state.score,
-        maxScore: CONFIG.rounds,
-        timeMs: timeMs,
-        detail: { mode: "template" },
-      },
-      "*"
+  if (rodadaAtual >= desafios.length) {
+    finalizarJogo();
+  } else {
+    prepararRodada();
+  }
+}
+
+function finalizarJogo() {
+  jogoRodando = false;
+  clearInterval(intervaloLoop);
+
+  const maximo = desafios.length * 10;
+  const tempoEmMs = Date.now() - tempoInicio;
+
+  resumoFinal.textContent = `Você conquistou ${pontos} de ${maximo} pontos explorando o mapa-múndi!`;
+  telaFim.classList.remove("escondido");
+
+  // Envia resultado final para o portal
+  window.parent.postMessage(
+    {
+      type: "vrgame:finish",
+      score: pontos,
+      maxScore: maximo,
+      timeMs: tempoEmMs,
+      detail: { jogo: "geosnake" }
+    },
+    "*"
+  );
+
+  avisarAlturaPortal();
+}
+
+// --- DESENHO DO MAPA-MÚNDI, COBRINHA E OPÇÕES ---
+function desenharCenario() {
+  const estilos = getComputedStyle(document.body);
+  const corOceano = estilos.getPropertyValue("--cor-oceano").trim();
+  const corContinente = estilos.getPropertyValue("--cor-continente").trim();
+
+  // Fundo do oceano
+  contexto.fillStyle = corOceano;
+  contexto.fillRect(0, 0, telaCanvas.width, telaCanvas.height);
+
+  // Continentes estilizados no fundo (sem atrapalhar a leitura)
+  contexto.fillStyle = corContinente;
+  contexto.globalAlpha = 0.45;
+
+  // Américas
+  contexto.beginPath();
+  contexto.roundRect(45, 45, 95, 110, 20);
+  contexto.roundRect(105, 185, 75, 145, 25);
+  // Europa e África
+  contexto.roundRect(265, 50, 90, 75, 18);
+  contexto.roundRect(275, 145, 105, 165, 25);
+  // Ásia e Oceania
+  contexto.roundRect(380, 55, 165, 130, 25);
+  contexto.roundRect(455, 235, 95, 75, 20);
+  contexto.fill();
+
+  contexto.globalAlpha = 1;
+}
+
+function desenharJogo() {
+  desenharCenario();
+
+  const estilos = getComputedStyle(document.body);
+  const corCobra = estilos.getPropertyValue("--cor-cobra").trim();
+  const corCabeca = estilos.getPropertyValue("--cor-cobra-cabeca").trim();
+  const corCartao = estilos.getPropertyValue("--cor-cartao").trim();
+  const corTexto = estilos.getPropertyValue("--cor-texto").trim();
+  const corDestaque = estilos.getPropertyValue("--cor-destaque").trim();
+
+  // Desenha as opções de capitais no mapa
+  contexto.font = "bold 14px system-ui, sans-serif";
+  contexto.textAlign = "center";
+  contexto.textBaseline = "middle";
+
+  for (const opcao of opcoesNoMapa) {
+    const centroX = opcao.x * tamanhoGrade + tamanhoGrade / 2;
+    const centroY = opcao.y * tamanhoGrade + tamanhoGrade / 2;
+    const larguraTexto = contexto.measureText(opcao.texto).width + 20;
+    const alturaCaixa = 28;
+
+    // Etiqueta da capital
+    contexto.fillStyle = corCartao;
+    contexto.strokeStyle = corDestaque;
+    contexto.lineWidth = 2;
+    contexto.beginPath();
+    contexto.roundRect(
+      centroX - larguraTexto / 2,
+      centroY - alturaCaixa / 2,
+      larguraTexto,
+      alturaCaixa,
+      8
     );
+    contexto.fill();
+    contexto.stroke();
+
+    // Nome da capital
+    contexto.fillStyle = corTexto;
+    contexto.fillText(opcao.texto, centroX, centroY);
   }
 
-  function reset() {
-    stopTimer();
-    state.score = 0;
-    state.round = 0;
-    state.startedAt = null;
-    state.finished = false;
-    els.score.textContent = "0";
-    els.timer.textContent = "0,0s";
-    els.result.hidden = true;
-    els.hint.hidden = false;
-    els.total.textContent = String(CONFIG.rounds);
-
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-  }
-
-  // 4. O portal avisa se o tema é claro ou escuro.
-  function applyTheme(theme) {
-    if (theme === "dark" || theme === "light") {
-      document.documentElement.dataset.theme = theme;
-    }
-  }
-
-  // Na nova aba não existe portal: ?theme= > localStorage > preferência do sistema.
-  function preferredTheme() {
-    try {
-      var fromQuery = new URLSearchParams(window.location.search).get("theme");
-      if (fromQuery === "dark" || fromQuery === "light") return fromQuery;
-    } catch (error) {
-      // URLSearchParams indisponível: segue para a próxima opção
-    }
-
-    try {
-      var saved = window.localStorage.getItem("theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch (error) {
-      // armazenamento bloqueado: usa a preferência do sistema
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  var lastHeight = 0;
-
-  function reportHeight() {
-    var height = Math.ceil(document.body.getBoundingClientRect().height);
-    if (Math.abs(height - lastHeight) < 4) return;
-    lastHeight = height;
-    window.parent.postMessage({ type: "vrgame:resize", height: height }, "*");
-  }
-
-  window.addEventListener("message", function (event) {
-    if (!event.data) return;
-
-    if (event.data.type === "vrgame:theme") {
-      applyTheme(event.data.theme);
-    }
-
-    if (event.data.type === "vrgame:fullscreen") {
-      document.documentElement.classList.toggle(
-        "is-fullscreen",
-        Boolean(event.data.fullscreen)
-      );
-    }
+  // Desenha a cobrinha
+  cobrinha.forEach((parte, indice) => {
+    contexto.fillStyle = indice === 0 ? corCabeca : corCobra;
+    contexto.beginPath();
+    contexto.roundRect(
+      parte.x * tamanhoGrade + 2,
+      parte.y * tamanhoGrade + 2,
+      tamanhoGrade - 4,
+      tamanhoGrade - 4,
+      6
+    );
+    contexto.fill();
   });
+}
 
-  els.board.addEventListener("pointerdown", function () {
-    if (state.round === 0 && !state.finished) {
-      els.hint.hidden = true;
-      spawnTarget();
-    }
-  });
+// --- CONTROLES DE TECLADO E BOTÕES ---
+function mudarDirecao(novaX, novaY) {
+  // Impede que a cobrinha dê meia-volta por cima dela mesma
+  if (direcao.x + novaX === 0 && direcao.y + novaY === 0) return;
+  proximaDirecao = { x: novaX, y: novaY };
+}
 
-  els.restart.addEventListener("click", reset);
-  els.playAgain.addEventListener("click", reset);
-
-  applyTheme(preferredTheme());
-
-  if (window.self === window.top) {
-    document.documentElement.classList.add("is-standalone");
+document.addEventListener("keydown", (evento) => {
+  if (evento.key === "ArrowUp" || evento.key === "w" || evento.key === "W") {
+    evento.preventDefault();
+    mudarDirecao(0, -1);
+  } else if (evento.key === "ArrowDown" || evento.key === "s" || evento.key === "S") {
+    evento.preventDefault();
+    mudarDirecao(0, 1);
+  } else if (evento.key === "ArrowLeft" || evento.key === "a" || evento.key === "A") {
+    evento.preventDefault();
+    mudarDirecao(-1, 0);
+  } else if (evento.key === "ArrowRight" || evento.key === "d" || evento.key === "D") {
+    evento.preventDefault();
+    mudarDirecao(1, 0);
   }
+});
 
-  window.addEventListener("storage", function (event) {
-    if (event.key === "theme") applyTheme(event.newValue);
-  });
+document.getElementById("btn-cima").addEventListener("click", () => mudarDirecao(0, -1));
+document.getElementById("btn-baixo").addEventListener("click", () => mudarDirecao(0, 1));
+document.getElementById("btn-esquerda").addEventListener("click", () => mudarDirecao(-1, 0));
+document.getElementById("btn-direita").addEventListener("click", () => mudarDirecao(1, 0));
 
-  window.addEventListener("resize", reportHeight);
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(reportHeight).observe(document.body);
-  }
-  window.requestAnimationFrame(reportHeight);
-
-  els.total.textContent = String(CONFIG.rounds);
-  document.getElementById("title").textContent = CONFIG.title;
-})();
+botaoComecar.addEventListener("click", iniciarJogo);
+botaoProximo.addEventListener("click", avancarRodada);
+botaoReiniciar.addEventListener("click", iniciarJogo);
