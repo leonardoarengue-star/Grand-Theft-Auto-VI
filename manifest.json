@@ -1,16 +1,16 @@
 {
-  "slug": "meu-jogo",
-  "title": "Nome do meu jogo",
-  "author": "Seu nome",
-  "authorClass": "Sua turma",
-  "discipline": "Matemática",
-  "grades": ["6º", "7º"],
-  "tags": ["palavra-chave", "outra-palavra"],
-  "description": "Uma frase curta que explica o que o jogo ensina.",
-  "instructions": "Como jogar, em uma ou duas frases.",
-  "duration": 5,
+  "slug": "geosnake",
+  "title": "GeoSnake",
+  "author": "Leonardo",
+  "authorClass": "8º ano",
+  "discipline": "Geografia",
+  "grades": ["6º ano", "7º ano", "8º ano", "9º ano"],
+  "tags": ["geografia", "capitais", "países", "estados", "mapa-múndi"],
+  "description": "Guie a cobrinha pelo mapa-múndi para encontrar as capitais corretas de países e estados brasileiros em 10 rodadas.",
+  "instructions": "Leia o nome do país ou estado no topo da tela e use as setas do teclado ou os botões direcionais para guiar a cobrinha até a capital correta.",
+  "duration": "2-4 min",
   "version": "1.0.0",
   "entry": "index.html",
   "cover": "cover.svg",
-  "createdAt": "2026-11-02"
+  "createdAt": "2026-12-04"
 }
