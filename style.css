@@ -1,39 +1,43 @@
-/* Variáveis de cores para o Tema Claro (estilo Google Snake) */
+/* Variáveis de cores básicas e vibrantes para o Tema Claro */
 :root {
-  --cor-fundo: #4a752c;
+  --cor-fundo: #38bdf8;
   --cor-cartao: #ffffff;
-  --cor-texto: #1f2937;
-  --cor-texto-suave: #4b5563;
-  --cor-primaria: #4285f4;
-  --cor-primaria-hover: #2b6cb0;
-  --cor-destaque: #ea4335;
-  --cor-borda: #578a34;
-  --cor-grama-clara: #aad751;
-  --cor-grama-escura: #a2d149;
-  --cor-continente: #76b83f;
-  --cor-cobra: #4674e9;
-  --cor-cobra-escura: #335cc5;
-  --cor-acerto: #2e7d32;
-  --cor-erro: #d32f2f;
+  --cor-texto: #1e293b;
+  --cor-texto-suave: #475569;
+  --cor-primaria: #2563eb;
+  --cor-primaria-hover: #1d4ed8;
+  --cor-destaque: #ef4444;
+  --cor-borda: #16a34a;
+  --cor-grama-clara: #bef264;
+  --cor-grama-escura: #a3e635;
+  --cor-continente: #22c55e;
+  --cor-cobra: #2563eb;
+  --cor-cobra-escura: #1d4ed8;
+  --cor-acerto: #16a34a;
+  --cor-erro: #dc2626;
+  --cor-amarelo: #facc15;
+  --cor-laranja: #f97316;
 }
 
 /* Variáveis de cores para o Tema Escuro */
 body.tema-escuro {
-  --cor-fundo: #132218;
+  --cor-fundo: #0f172a;
   --cor-cartao: #1e293b;
   --cor-texto: #f8fafc;
   --cor-texto-suave: #cbd5e1;
-  --cor-primaria: #60a5fa;
-  --cor-primaria-hover: #3b82f6;
+  --cor-primaria: #3b82f6;
+  --cor-primaria-hover: #2563eb;
   --cor-destaque: #f87171;
-  --cor-borda: #2c4a34;
-  --cor-grama-clara: #243b2a;
-  --cor-grama-escura: #1e3324;
-  --cor-continente: #2f5238;
-  --cor-cobra: #60a5fa;
-  --cor-cobra-escura: #3b82f6;
+  --cor-borda: #22c55e;
+  --cor-grama-clara: #1e3a29;
+  --cor-grama-escura: #172e20;
+  --cor-continente: #16a34a;
+  --cor-cobra: #38bdf8;
+  --cor-cobra-escura: #0284c7;
   --cor-acerto: #4ade80;
   --cor-erro: #f87171;
+  --cor-amarelo: #eab308;
+  --cor-laranja: #fb923c;
 }
 
 * {
@@ -59,9 +63,9 @@ body {
   max-width: 640px;
   background-color: var(--cor-cartao);
   border: 4px solid var(--cor-borda);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 16px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
 }
 
 .cabecalho {
@@ -79,11 +83,11 @@ body {
 }
 
 .etiqueta {
-  background-color: var(--cor-grama-clara);
-  color: var(--cor-texto);
-  border: 2px solid var(--cor-borda);
-  padding: 6px 12px;
-  border-radius: 10px;
+  background-color: var(--cor-amarelo);
+  color: #1e293b;
+  border: 2px solid var(--cor-laranja);
+  padding: 6px 14px;
+  border-radius: 12px;
   font-weight: 800;
   font-size: 0.95rem;
 }
@@ -92,19 +96,19 @@ body {
   text-align: center;
   background-color: var(--cor-grama-clara);
   border: 3px solid var(--cor-borda);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 10px;
   margin-bottom: 12px;
 }
 
 .texto-apoio {
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--cor-texto);
 }
 
 .titulo-lugar {
-  font-size: 1.55rem;
+  font-size: 1.6rem;
   font-weight: 900;
   color: var(--cor-primaria);
   margin-top: 2px;
@@ -115,7 +119,7 @@ body {
   width: 100%;
   aspect-ratio: 3 / 2;
   border: 4px solid var(--cor-borda);
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
   background-color: var(--cor-grama-clara);
 }
@@ -145,8 +149,8 @@ canvas {
 .cartao-mensagem {
   background-color: var(--cor-cartao);
   color: var(--cor-texto);
-  border: 3px solid var(--cor-primaria);
-  border-radius: 16px;
+  border: 4px solid var(--cor-primaria);
+  border-radius: 18px;
   padding: 20px;
   max-width: 420px;
   width: 100%;
@@ -157,7 +161,7 @@ canvas {
 }
 
 .cartao-mensagem h2 {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
 }
 
 .cartao-mensagem p {
@@ -181,13 +185,13 @@ button {
   padding: 10px 16px;
   font-size: 1rem;
   border: none;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
   transition: transform 0.1s ease, background-color 0.2s ease;
 }
 
 button:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
 }
 
 .botao-principal {
@@ -195,22 +199,17 @@ button:active {
   color: #ffffff;
 }
 
-body.tema-escuro .botao-principal {
-  color: #0f172a;
-}
-
 .botao-principal:hover {
   background-color: var(--cor-primaria-hover);
 }
 
 .botao-secundario {
-  background-color: var(--cor-grama-clara);
-  color: var(--cor-texto);
-  border: 2px solid var(--cor-borda);
+  background-color: var(--cor-laranja);
+  color: #ffffff;
   font-size: 0.9rem;
 }
 
-/* Botões direcionais abaixo do tabuleiro */
+/* Botões direcionais coloridos abaixo do tabuleiro */
 .controles-direcionais {
   display: flex;
   flex-direction: column;
@@ -228,16 +227,23 @@ body.tema-escuro .botao-principal {
   width: 58px;
   height: 52px;
   font-size: 1.25rem;
-  background-color: var(--cor-primaria);
   color: #ffffff;
 }
 
-body.tema-escuro .botao-seta {
-  color: #0f172a;
+#btn-cima {
+  background-color: #ef4444;
 }
 
-.botao-seta:hover {
-  background-color: var(--cor-primaria-hover);
+#btn-baixo {
+  background-color: #16a34a;
+}
+
+#btn-esquerda {
+  background-color: #f97316;
+}
+
+#btn-direita {
+  background-color: #2563eb;
 }
 
 /* Respeita a preferência do usuário por menos animação */
