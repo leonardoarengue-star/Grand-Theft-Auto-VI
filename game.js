@@ -168,6 +168,11 @@ function iniciarJogo() {
   telaFim.classList.add("escondido");
   caixaFeedback.classList.add("escondido");
 
+  // Tira o foco do botão para que o teclado funcione imediatamente
+  if (document.activeElement) {
+    document.activeElement.blur();
+  }
+
   prepararRodada();
   avisarAlturaPortal();
 }
@@ -307,6 +312,10 @@ function avancarRodada() {
   caixaFeedback.classList.add("escondido");
   rodadaAtual++;
 
+  if (document.activeElement) {
+    document.activeElement.blur();
+  }
+
   if (rodadaAtual >= desafios.length) {
     finalizarJogo();
   } else {
@@ -396,6 +405,7 @@ function desenharJogo(progresso) {
   const corCartao = estilos.getPropertyValue("--cor-cartao").trim();
   const corTexto = estilos.getPropertyValue("--cor-texto").trim();
   const corDestaque = estilos.getPropertyValue("--cor-destaque").trim();
+  const corPrimaria = estilos.getPropertyValue("--cor-primaria").trim();
 
   // Animação suave de pulsar nas plaquinhas de capitais
   const pulsar = prefereMenosAnimacao ? 0 : Math.sin(tempoGlobal / 220) * 2;
@@ -446,7 +456,6 @@ function desenharJogo(progresso) {
   if (cobrinha.length > 0) {
     const pontosInterpolados = cobrinha.map((atual, i) => {
       const ant = cobrinhaAnterior[i] || atual;
-      // Evita esticar quando atravessa a borda do mapa
       if (Math.abs(atual.x - ant.x) > 1 || Math.abs(atual.y - ant.y) > 1) {
         return {
           x: atual.x * tamanhoGrade + tamanhoGrade / 2,
@@ -533,13 +542,13 @@ function desenharJogo(progresso) {
     contexto.strokeStyle = corPrimaria;
     contexto.lineWidth = 2.5;
     contexto.beginPath();
-    contexto.roundRect(135, 345, 330, 36, 12);
+    contexto.roundRect(120, 345, 360, 36, 12);
     contexto.fill();
     contexto.stroke();
 
     contexto.fillStyle = corTexto;
     contexto.font = "bold 14px system-ui, sans-serif";
-    contexto.fillText("Pressione uma seta para começar a andar", 300, 363);
+    contexto.fillText("Use ↑ ↓ → ou os botões para começar a andar", 300, 363);
   }
 }
 
@@ -548,12 +557,13 @@ function mudarDirecao(novaX, novaY) {
   if (!jogoRodando) return;
 
   if (aguardandoPrimeiroMovimento) {
+    // Como a cobrinha começa virada para a direita, bloqueia só a seta da esquerda para não bater no próprio corpo
     if (novaX === -1 && novaY === 0) return;
     aguardandoPrimeiroMovimento = false;
     direcao = { x: novaX, y: novaY };
     proximaDirecao = { x: novaX, y: novaY };
-    ultimoPassoTempo = performance.now();
     darPassoLogico();
+    ultimoPassoTempo = performance.now();
     return;
   }
 
@@ -561,7 +571,7 @@ function mudarDirecao(novaX, novaY) {
   proximaDirecao = { x: novaX, y: novaY };
 }
 
-document.addEventListener("keydown", (evento) => {
+window.addEventListener("keydown", (evento) => {
   if (evento.key === "ArrowUp" || evento.key === "w" || evento.key === "W") {
     evento.preventDefault();
     mudarDirecao(0, -1);
