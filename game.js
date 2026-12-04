@@ -87,17 +87,20 @@ const tamanhoGrade = 25;
 const colunas = telaCanvas.width / tamanhoGrade; // 24 colunas
 const linhas = telaCanvas.height / tamanhoGrade;  // 16 linhas
 
-// Variáveis de estado do jogo
+// Variáveis de estado e animação suave
 let cobrinha = [];
+let cobrinhaAnterior = [];
 let direcao = { x: 0, y: 0 };
 let proximaDirecao = { x: 0, y: 0 };
 let aguardandoPrimeiroMovimento = false;
 let opcoesNoMapa = [];
+let particulas = [];
 let rodadaAtual = 0;
 let pontos = 0;
 let jogoRodando = false;
 let tempoInicio = 0;
-let intervaloLoop = null;
+let ultimoPassoTempo = 0;
+let tempoGlobal = 0;
 
 // Verifica se o usuário prefere menos animação no sistema
 const prefereMenosAnimacao = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -111,7 +114,7 @@ function avisarAlturaPortal() {
 window.addEventListener("load", () => {
   window.parent.postMessage({ type: "vrgame:ready" }, "*");
   avisarAlturaPortal();
-  desenharCenario();
+  requestAnimationFrame(cicloAnimacao);
 });
 
 window.addEventListener("resize", avisarAlturaPortal);
@@ -142,7 +145,6 @@ function aplicarTema(escuro) {
     document.body.classList.remove("tema-escuro");
     botaoTema.textContent = "Tema Escuro";
   }
-  desenharJogo();
 }
 
 botaoTema.addEventListener("click", () => {
@@ -155,6 +157,7 @@ function iniciarJogo() {
   rodadaAtual = 0;
   pontos = 0;
   tempoInicio = Date.now();
+  particulas = [];
   cobrinha = [
     { x: 6, y: 8 },
     { x: 5, y: 8 },
@@ -181,6 +184,7 @@ function prepararRodada() {
   for (let i = 0; i < tamanhoAtual; i++) {
     cobrinha.push({ x: Math.max(2, 6 - i), y: 8 });
   }
+  cobrinhaAnterior = cobrinha.map((parte) => ({ ...parte }));
   direcao = { x: 0, y: 0 };
   proximaDirecao = { x: 0, y: 0 };
   aguardandoPrimeiroMovimento = true;
@@ -192,10 +196,8 @@ function prepararRodada() {
     { texto: desafio.erradas[1], certa: false }
   ];
 
-  // Embaralha as opções
   alternativas.sort(() => Math.random() - 0.5);
 
-  // Posições fixas bem espaçadas para caber o texto com clareza
   const posicoes = [
     { x: 18, y: 3 },
     { x: 18, y: 12 },
@@ -210,24 +212,20 @@ function prepararRodada() {
   }));
 
   jogoRodando = true;
-  desenharJogo();
-  iniciarLoop();
 }
 
-function iniciarLoop() {
-  clearInterval(intervaloLoop);
-  // A velocidade aumenta aos poucos conforme a rodada avança (mais suave se houver preferência por menos animação)
-  const velocidadeBase = prefereMenosAnimacao ? 260 : 210;
-  const reducaoPorRodada = prefereMenosAnimacao ? 4 : 8;
-  const tempoPasso = Math.max(120, velocidadeBase - rodadaAtual * reducaoPorRodada);
-
-  intervaloLoop = setInterval(atualizarJogo, tempoPasso);
+function obterTempoPasso() {
+  const velocidadeBase = prefereMenosAnimacao ? 250 : 190;
+  const reducaoPorRodada = prefereMenosAnimacao ? 4 : 7;
+  return Math.max(115, velocidadeBase - rodadaAtual * reducaoPorRodada);
 }
 
-function atualizarJogo() {
+function darPassoLogico() {
   if (!jogoRodando || aguardandoPrimeiroMovimento) return;
 
+  cobrinhaAnterior = cobrinha.map((parte) => ({ ...parte }));
   direcao = proximaDirecao;
+
   const cabeca = {
     x: cobrinha[0].x + direcao.x,
     y: cobrinha[0].y + direcao.y
@@ -240,6 +238,7 @@ function atualizarJogo() {
   if (cabeca.y >= linhas) cabeca.y = 0;
 
   cobrinha.unshift(cabeca);
+  cobrinhaAnterior.unshift({ ...cobrinhaAnterior[0] });
 
   // Verifica se a cabeça da cobrinha encostou em alguma capital
   let comeuOpcao = null;
@@ -254,14 +253,32 @@ function atualizarJogo() {
 
   if (comeuOpcao) {
     jogoRodando = false;
-    clearInterval(intervaloLoop);
+    criarParticulas(
+      comeuOpcao.x * tamanhoGrade + tamanhoGrade / 2,
+      comeuOpcao.y * tamanhoGrade + tamanhoGrade / 2,
+      comeuOpcao.certa ? "#facc15" : "#ef4444"
+    );
     tratarResposta(comeuOpcao);
   } else {
-    // Remove a ponta da cauda se não comeu nada
     cobrinha.pop();
+    cobrinhaAnterior.pop();
   }
+}
 
-  desenharJogo();
+function criarParticulas(x, y, cor) {
+  if (prefereMenosAnimacao) return;
+  for (let i = 0; i < 16; i++) {
+    const angulo = (Math.PI * 2 * i) / 16;
+    const velocidade = 2 + Math.random() * 3;
+    particulas.push({
+      x,
+      y,
+      vx: Math.cos(angulo) * velocidade,
+      vy: Math.sin(angulo) * velocidade,
+      vida: 1,
+      cor
+    });
+  }
 }
 
 function tratarResposta(opcaoEscolhida) {
@@ -273,9 +290,9 @@ function tratarResposta(opcaoEscolhida) {
     tituloFeedback.style.color = "var(--cor-acerto)";
     textoFeedback.textContent = desafio.explicacao;
   } else {
-    // Perde 5 pontos (sem ficar negativo) e remove o crescimento extra
     pontos = Math.max(0, pontos - 5);
     cobrinha.pop();
+    cobrinhaAnterior.pop();
     tituloFeedback.textContent = `Ops! Você escolheu ${opcaoEscolhida.texto}.`;
     tituloFeedback.style.color = "var(--cor-erro)";
     textoFeedback.textContent = `A capital correta de ${desafio.lugar} é ${desafio.correta}. ${desafio.explicacao}`;
@@ -299,7 +316,6 @@ function avancarRodada() {
 
 function finalizarJogo() {
   jogoRodando = false;
-  clearInterval(intervaloLoop);
 
   const maximo = desafios.length * 10;
   const tempoEmMs = Date.now() - tempoInicio;
@@ -307,7 +323,6 @@ function finalizarJogo() {
   resumoFinal.textContent = `Você conquistou ${pontos} de ${maximo} pontos explorando o mapa-múndi!`;
   telaFim.classList.remove("escondido");
 
-  // Envia resultado final para o portal
   window.parent.postMessage(
     {
       type: "vrgame:finish",
@@ -322,67 +337,102 @@ function finalizarJogo() {
   avisarAlturaPortal();
 }
 
-// --- DESENHO DO MAPA-MÚNDI, COBRINHA E OPÇÕES ---
+// --- LOOP DE ANIMAÇÃO FLUIDA (ESTILO GOOGLE SNAKE) ---
+function cicloAnimacao(agora) {
+  tempoGlobal = agora;
+  const tempoPasso = obterTempoPasso();
+
+  if (jogoRodando && !aguardandoPrimeiroMovimento) {
+    if (agora - ultimoPassoTempo >= tempoPasso) {
+      darPassoLogico();
+      ultimoPassoTempo = agora;
+    }
+  } else {
+    ultimoPassoTempo = agora;
+  }
+
+  const progressoPasso = prefereMenosAnimacao || aguardandoPrimeiroMovimento || !jogoRodando
+    ? 1
+    : Math.min(1, (agora - ultimoPassoTempo) / tempoPasso);
+
+  desenharJogo(progressoPasso);
+  requestAnimationFrame(cicloAnimacao);
+}
+
 function desenharCenario() {
   const estilos = getComputedStyle(document.body);
-  const corOceano = estilos.getPropertyValue("--cor-oceano").trim();
+  const corGramaClara = estilos.getPropertyValue("--cor-grama-clara").trim();
+  const corGramaEscura = estilos.getPropertyValue("--cor-grama-escura").trim();
   const corContinente = estilos.getPropertyValue("--cor-continente").trim();
 
-  // Fundo do oceano
-  contexto.fillStyle = corOceano;
-  contexto.fillRect(0, 0, telaCanvas.width, telaCanvas.height);
+  // Tabuleiro quadriculado estilo Google Snake
+  for (let l = 0; l < linhas; l++) {
+    for (let c = 0; c < colunas; c++) {
+      contexto.fillStyle = (l + c) % 2 === 0 ? corGramaClara : corGramaEscura;
+      contexto.fillRect(c * tamanhoGrade, l * tamanhoGrade, tamanhoGrade, tamanhoGrade);
+    }
+  }
 
-  // Continentes estilizados no fundo (sem atrapalhar a leitura)
+  // Continentes suaves no fundo para lembrar o mapa-múndi
   contexto.fillStyle = corContinente;
-  contexto.globalAlpha = 0.45;
-
-  // Américas
+  contexto.globalAlpha = 0.28;
   contexto.beginPath();
   contexto.roundRect(45, 45, 95, 110, 20);
   contexto.roundRect(105, 185, 75, 145, 25);
-  // Europa e África
   contexto.roundRect(265, 50, 90, 75, 18);
   contexto.roundRect(275, 145, 105, 165, 25);
-  // Ásia e Oceania
   contexto.roundRect(380, 55, 165, 130, 25);
   contexto.roundRect(455, 235, 95, 75, 20);
   contexto.fill();
-
   contexto.globalAlpha = 1;
 }
 
-function desenharJogo() {
+function desenharJogo(progresso) {
   desenharCenario();
 
   const estilos = getComputedStyle(document.body);
   const corCobra = estilos.getPropertyValue("--cor-cobra").trim();
-  const corCabeca = estilos.getPropertyValue("--cor-cobra-cabeca").trim();
+  const corCobraEscura = estilos.getPropertyValue("--cor-cobra-escura").trim();
   const corCartao = estilos.getPropertyValue("--cor-cartao").trim();
   const corTexto = estilos.getPropertyValue("--cor-texto").trim();
   const corDestaque = estilos.getPropertyValue("--cor-destaque").trim();
 
-  // Desenha as opções de capitais no mapa
+  // Animação suave de pulsar nas plaquinhas de capitais
+  const pulsar = prefereMenosAnimacao ? 0 : Math.sin(tempoGlobal / 220) * 2;
+
   contexto.font = "bold 14px system-ui, sans-serif";
   contexto.textAlign = "center";
   contexto.textBaseline = "middle";
 
   for (const opcao of opcoesNoMapa) {
     const centroX = opcao.x * tamanhoGrade + tamanhoGrade / 2;
-    const centroY = opcao.y * tamanhoGrade + tamanhoGrade / 2;
-    const larguraTexto = contexto.measureText(opcao.texto).width + 20;
-    const alturaCaixa = 28;
+    const centroY = opcao.y * tamanhoGrade + tamanhoGrade / 2 + pulsar;
+    const larguraTexto = contexto.measureText(opcao.texto).width + 24;
+    const alturaCaixa = 30;
+
+    // Sombra suave estilo Google Snake
+    contexto.fillStyle = "rgba(0, 0, 0, 0.18)";
+    contexto.beginPath();
+    contexto.roundRect(
+      centroX - larguraTexto / 2,
+      centroY - alturaCaixa / 2 + 3,
+      larguraTexto,
+      alturaCaixa,
+      10
+    );
+    contexto.fill();
 
     // Etiqueta da capital
     contexto.fillStyle = corCartao;
     contexto.strokeStyle = corDestaque;
-    contexto.lineWidth = 2;
+    contexto.lineWidth = 2.5;
     contexto.beginPath();
     contexto.roundRect(
       centroX - larguraTexto / 2,
       centroY - alturaCaixa / 2,
       larguraTexto,
       alturaCaixa,
-      8
+      10
     );
     contexto.fill();
     contexto.stroke();
@@ -392,27 +442,98 @@ function desenharJogo() {
     contexto.fillText(opcao.texto, centroX, centroY);
   }
 
-  // Desenha a cobrinha
-  cobrinha.forEach((parte, indice) => {
-    contexto.fillStyle = indice === 0 ? corCabeca : corCobra;
-    contexto.beginPath();
-    contexto.roundRect(
-      parte.x * tamanhoGrade + 2,
-      parte.y * tamanhoGrade + 2,
-      tamanhoGrade - 4,
-      tamanhoGrade - 4,
-      6
-    );
-    contexto.fill();
-  });
+  // Desenha o corpo contínuo e arredondado da cobrinha (estilo Google Snake)
+  if (cobrinha.length > 0) {
+    const pontosInterpolados = cobrinha.map((atual, i) => {
+      const ant = cobrinhaAnterior[i] || atual;
+      // Evita esticar quando atravessa a borda do mapa
+      if (Math.abs(atual.x - ant.x) > 1 || Math.abs(atual.y - ant.y) > 1) {
+        return {
+          x: atual.x * tamanhoGrade + tamanhoGrade / 2,
+          y: atual.y * tamanhoGrade + tamanhoGrade / 2
+        };
+      }
+      return {
+        x: (ant.x + (atual.x - ant.x) * progresso) * tamanhoGrade + tamanhoGrade / 2,
+        y: (ant.y + (atual.y - ant.y) * progresso) * tamanhoGrade + tamanhoGrade / 2
+      };
+    });
 
-  // Mostra um aviso discreto enquanto o jogador não aperta a primeira tecla
+    // Desenha cada segmento afinando levemente até a ponta da cauda
+    for (let i = pontosInterpolados.length - 1; i >= 0; i--) {
+      const ponto = pontosInterpolados[i];
+      const fatorTamanho = Math.max(0.55, 1 - i * 0.035);
+      const raio = (tamanhoGrade * 0.48) * fatorTamanho;
+
+      contexto.fillStyle = i % 2 === 0 ? corCobra : corCobraEscura;
+      contexto.beginPath();
+      contexto.arc(ponto.x, ponto.y, raio, 0, Math.PI * 2);
+      contexto.fill();
+    }
+
+    // Desenha os olhinhos e a linguinha na cabeça da cobrinha
+    const cabeca = pontosInterpolados[0];
+    const dirOlhar = (direcao.x === 0 && direcao.y === 0) ? { x: 1, y: 0 } : direcao;
+
+    // Linguinha vermelha animada
+    if (!prefereMenosAnimacao && Math.sin(tempoGlobal / 140) > 0.2) {
+      contexto.strokeStyle = "#ef4444";
+      contexto.lineWidth = 2.5;
+      contexto.beginPath();
+      contexto.moveTo(cabeca.x + dirOlhar.x * 10, cabeca.y + dirOlhar.y * 10);
+      contexto.lineTo(cabeca.x + dirOlhar.x * 18, cabeca.y + dirOlhar.y * 18);
+      contexto.stroke();
+    }
+
+    // Dois olhinhos brancos com pupilas olhando na direção do movimento
+    const perpX = -dirOlhar.y;
+    const perpY = dirOlhar.x;
+    const offsetFrente = 4;
+    const offsetLado = 5.5;
+
+    for (const lado of [-1, 1]) {
+      const olhoX = cabeca.x + dirOlhar.x * offsetFrente + perpX * offsetLado * lado;
+      const olhoY = cabeca.y + dirOlhar.y * offsetFrente + perpY * offsetLado * lado;
+
+      contexto.fillStyle = "#ffffff";
+      contexto.beginPath();
+      contexto.arc(olhoX, olhoY, 4.5, 0, Math.PI * 2);
+      contexto.fill();
+
+      contexto.fillStyle = "#0f172a";
+      contexto.beginPath();
+      contexto.arc(olhoX + dirOlhar.x * 1.8, olhoY + dirOlhar.y * 1.8, 2.2, 0, Math.PI * 2);
+      contexto.fill();
+    }
+  }
+
+  // Atualiza e desenha partículas de celebração ao comer uma capital
+  for (let i = particulas.length - 1; i >= 0; i--) {
+    const p = particulas[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vida -= 0.04;
+
+    if (p.vida <= 0) {
+      particulas.splice(i, 1);
+      continue;
+    }
+
+    contexto.globalAlpha = p.vida;
+    contexto.fillStyle = p.cor;
+    contexto.beginPath();
+    contexto.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    contexto.fill();
+    contexto.globalAlpha = 1;
+  }
+
+  // Aviso discreto enquanto espera o primeiro comando da rodada
   if (aguardandoPrimeiroMovimento && jogoRodando) {
     contexto.fillStyle = corCartao;
-    contexto.strokeStyle = corDestaque;
-    contexto.lineWidth = 2;
+    contexto.strokeStyle = corPrimaria;
+    contexto.lineWidth = 2.5;
     contexto.beginPath();
-    contexto.roundRect(140, 345, 320, 36, 10);
+    contexto.roundRect(135, 345, 330, 36, 12);
     contexto.fill();
     contexto.stroke();
 
@@ -426,17 +547,16 @@ function desenharJogo() {
 function mudarDirecao(novaX, novaY) {
   if (!jogoRodando) return;
 
-  // Se estiver parada no início da rodada, impede ir para a esquerda por cima do próprio corpo
   if (aguardandoPrimeiroMovimento) {
     if (novaX === -1 && novaY === 0) return;
     aguardandoPrimeiroMovimento = false;
     direcao = { x: novaX, y: novaY };
     proximaDirecao = { x: novaX, y: novaY };
-    atualizarJogo();
+    ultimoPassoTempo = performance.now();
+    darPassoLogico();
     return;
   }
 
-  // Impede que a cobrinha dê meia-volta por cima dela mesma
   if (direcao.x + novaX === 0 && direcao.y + novaY === 0) return;
   proximaDirecao = { x: novaX, y: novaY };
 }
