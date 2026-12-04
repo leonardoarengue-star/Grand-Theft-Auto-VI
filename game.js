@@ -89,8 +89,9 @@ const linhas = telaCanvas.height / tamanhoGrade;  // 16 linhas
 
 // Variáveis de estado do jogo
 let cobrinha = [];
-let direcao = { x: 1, y: 0 };
-let proximaDirecao = { x: 1, y: 0 };
+let direcao = { x: 0, y: 0 };
+let proximaDirecao = { x: 0, y: 0 };
+let aguardandoPrimeiroMovimento = false;
 let opcoesNoMapa = [];
 let rodadaAtual = 0;
 let pontos = 0;
@@ -159,8 +160,6 @@ function iniciarJogo() {
     { x: 5, y: 8 },
     { x: 4, y: 8 }
   ];
-  direcao = { x: 1, y: 0 };
-  proximaDirecao = { x: 1, y: 0 };
 
   telaInicio.classList.add("escondido");
   telaFim.classList.add("escondido");
@@ -176,14 +175,15 @@ function prepararRodada() {
   indicadorPontos.textContent = `Pontos: ${pontos}`;
   nomeLugarEl.textContent = desafio.lugar;
 
-  // Centraliza a cobrinha no começo de cada rodada para evitar colisões injustas
+  // Centraliza a cobrinha parada e espera o jogador apertar uma direção
   const tamanhoAtual = cobrinha.length;
   cobrinha = [];
   for (let i = 0; i < tamanhoAtual; i++) {
     cobrinha.push({ x: Math.max(2, 6 - i), y: 8 });
   }
-  direcao = { x: 1, y: 0 };
-  proximaDirecao = { x: 1, y: 0 };
+  direcao = { x: 0, y: 0 };
+  proximaDirecao = { x: 0, y: 0 };
+  aguardandoPrimeiroMovimento = true;
 
   // Cria as 3 opções de resposta espalhadas pelo mapa
   const alternativas = [
@@ -210,6 +210,7 @@ function prepararRodada() {
   }));
 
   jogoRodando = true;
+  desenharJogo();
   iniciarLoop();
 }
 
@@ -224,7 +225,7 @@ function iniciarLoop() {
 }
 
 function atualizarJogo() {
-  if (!jogoRodando) return;
+  if (!jogoRodando || aguardandoPrimeiroMovimento) return;
 
   direcao = proximaDirecao;
   const cabeca = {
@@ -404,10 +405,37 @@ function desenharJogo() {
     );
     contexto.fill();
   });
+
+  // Mostra um aviso discreto enquanto o jogador não aperta a primeira tecla
+  if (aguardandoPrimeiroMovimento && jogoRodando) {
+    contexto.fillStyle = corCartao;
+    contexto.strokeStyle = corDestaque;
+    contexto.lineWidth = 2;
+    contexto.beginPath();
+    contexto.roundRect(140, 345, 320, 36, 10);
+    contexto.fill();
+    contexto.stroke();
+
+    contexto.fillStyle = corTexto;
+    contexto.font = "bold 14px system-ui, sans-serif";
+    contexto.fillText("Pressione uma seta para começar a andar", 300, 363);
+  }
 }
 
 // --- CONTROLES DE TECLADO E BOTÕES ---
 function mudarDirecao(novaX, novaY) {
+  if (!jogoRodando) return;
+
+  // Se estiver parada no início da rodada, impede ir para a esquerda por cima do próprio corpo
+  if (aguardandoPrimeiroMovimento) {
+    if (novaX === -1 && novaY === 0) return;
+    aguardandoPrimeiroMovimento = false;
+    direcao = { x: novaX, y: novaY };
+    proximaDirecao = { x: novaX, y: novaY };
+    atualizarJogo();
+    return;
+  }
+
   // Impede que a cobrinha dê meia-volta por cima dela mesma
   if (direcao.x + novaX === 0 && direcao.y + novaY === 0) return;
   proximaDirecao = { x: novaX, y: novaY };
