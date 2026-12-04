@@ -82,6 +82,14 @@ const desafios = [
   }
 ];
 
+// Paleta de cores básicas para as plaquinhas e confetes
+const coresBasicasOpcoes = [
+  { fundo: "#fef08a", borda: "#ef4444" }, // Amarelo com borda vermelha
+  { fundo: "#bfdbfe", borda: "#2563eb" }, // Azul-claro com borda azul
+  { fundo: "#fed7aa", borda: "#f97316" }  // Laranja-claro com borda laranja
+];
+const coresConfete = ["#ef4444", "#2563eb", "#facc15", "#22c55e", "#f97316"];
+
 // Configurações do tabuleiro em grade
 const tamanhoGrade = 25;
 const colunas = telaCanvas.width / tamanhoGrade; // 24 colunas
@@ -168,7 +176,6 @@ function iniciarJogo() {
   telaFim.classList.add("escondido");
   caixaFeedback.classList.add("escondido");
 
-  // Tira o foco do botão para que o teclado funcione imediatamente
   if (document.activeElement) {
     document.activeElement.blur();
   }
@@ -183,7 +190,6 @@ function prepararRodada() {
   indicadorPontos.textContent = `Pontos: ${pontos}`;
   nomeLugarEl.textContent = desafio.lugar;
 
-  // Centraliza a cobrinha parada e espera o jogador apertar uma direção
   const tamanhoAtual = cobrinha.length;
   cobrinha = [];
   for (let i = 0; i < tamanhoAtual; i++) {
@@ -194,7 +200,6 @@ function prepararRodada() {
   proximaDirecao = { x: 0, y: 0 };
   aguardandoPrimeiroMovimento = true;
 
-  // Cria as 3 opções de resposta espalhadas pelo mapa
   const alternativas = [
     { texto: desafio.correta, certa: true },
     { texto: desafio.erradas[0], certa: false },
@@ -213,7 +218,8 @@ function prepararRodada() {
     texto: alt.texto,
     certa: alt.certa,
     x: posicoes[indice].x,
-    y: posicoes[indice].y
+    y: posicoes[indice].y,
+    corEstilo: coresBasicasOpcoes[indice % coresBasicasOpcoes.length]
   }));
 
   jogoRodando = true;
@@ -236,7 +242,6 @@ function darPassoLogico() {
     y: cobrinha[0].y + direcao.y
   };
 
-  // Atravessa as bordas do mapa-múndi (como um globo!)
   if (cabeca.x < 0) cabeca.x = colunas - 1;
   if (cabeca.x >= colunas) cabeca.x = 0;
   if (cabeca.y < 0) cabeca.y = linhas - 1;
@@ -245,7 +250,6 @@ function darPassoLogico() {
   cobrinha.unshift(cabeca);
   cobrinhaAnterior.unshift({ ...cobrinhaAnterior[0] });
 
-  // Verifica se a cabeça da cobrinha encostou em alguma capital
   let comeuOpcao = null;
   for (const opcao of opcoesNoMapa) {
     const distanciaX = Math.abs(cabeca.x - opcao.x);
@@ -261,7 +265,7 @@ function darPassoLogico() {
     criarParticulas(
       comeuOpcao.x * tamanhoGrade + tamanhoGrade / 2,
       comeuOpcao.y * tamanhoGrade + tamanhoGrade / 2,
-      comeuOpcao.certa ? "#facc15" : "#ef4444"
+      comeuOpcao.certa
     );
     tratarResposta(comeuOpcao);
   } else {
@@ -270,18 +274,18 @@ function darPassoLogico() {
   }
 }
 
-function criarParticulas(x, y, cor) {
+function criarParticulas(x, y, acertou) {
   if (prefereMenosAnimacao) return;
-  for (let i = 0; i < 16; i++) {
-    const angulo = (Math.PI * 2 * i) / 16;
-    const velocidade = 2 + Math.random() * 3;
+  for (let i = 0; i < 20; i++) {
+    const angulo = (Math.PI * 2 * i) / 20;
+    const velocidade = 2 + Math.random() * 3.5;
     particulas.push({
       x,
       y,
       vx: Math.cos(angulo) * velocidade,
       vy: Math.sin(angulo) * velocidade,
       vida: 1,
-      cor
+      cor: acertou ? coresConfete[i % coresConfete.length] : "#ef4444"
     });
   }
 }
@@ -346,7 +350,7 @@ function finalizarJogo() {
   avisarAlturaPortal();
 }
 
-// --- LOOP DE ANIMAÇÃO FLUIDA (ESTILO GOOGLE SNAKE) ---
+// --- LOOP DE ANIMAÇÃO FLUIDA ---
 function cicloAnimacao(agora) {
   tempoGlobal = agora;
   const tempoPasso = obterTempoPasso();
@@ -374,7 +378,7 @@ function desenharCenario() {
   const corGramaEscura = estilos.getPropertyValue("--cor-grama-escura").trim();
   const corContinente = estilos.getPropertyValue("--cor-continente").trim();
 
-  // Tabuleiro quadriculado estilo Google Snake
+  // Tabuleiro quadriculado bem alegre
   for (let l = 0; l < linhas; l++) {
     for (let c = 0; c < colunas; c++) {
       contexto.fillStyle = (l + c) % 2 === 0 ? corGramaClara : corGramaEscura;
@@ -382,9 +386,9 @@ function desenharCenario() {
     }
   }
 
-  // Continentes suaves no fundo para lembrar o mapa-múndi
+  // Continentes verdes no fundo para lembrar o mapa-múndi
   contexto.fillStyle = corContinente;
-  contexto.globalAlpha = 0.28;
+  contexto.globalAlpha = 0.35;
   contexto.beginPath();
   contexto.roundRect(45, 45, 95, 110, 20);
   contexto.roundRect(105, 185, 75, 145, 25);
@@ -404,10 +408,8 @@ function desenharJogo(progresso) {
   const corCobraEscura = estilos.getPropertyValue("--cor-cobra-escura").trim();
   const corCartao = estilos.getPropertyValue("--cor-cartao").trim();
   const corTexto = estilos.getPropertyValue("--cor-texto").trim();
-  const corDestaque = estilos.getPropertyValue("--cor-destaque").trim();
   const corPrimaria = estilos.getPropertyValue("--cor-primaria").trim();
 
-  // Animação suave de pulsar nas plaquinhas de capitais
   const pulsar = prefereMenosAnimacao ? 0 : Math.sin(tempoGlobal / 220) * 2;
 
   contexto.font = "bold 14px system-ui, sans-serif";
@@ -417,10 +419,10 @@ function desenharJogo(progresso) {
   for (const opcao of opcoesNoMapa) {
     const centroX = opcao.x * tamanhoGrade + tamanhoGrade / 2;
     const centroY = opcao.y * tamanhoGrade + tamanhoGrade / 2 + pulsar;
-    const larguraTexto = contexto.measureText(opcao.texto).width + 24;
-    const alturaCaixa = 30;
+    const larguraTexto = contexto.measureText(opcao.texto).width + 26;
+    const alturaCaixa = 32;
 
-    // Sombra suave estilo Google Snake
+    // Sombra colorida
     contexto.fillStyle = "rgba(0, 0, 0, 0.18)";
     contexto.beginPath();
     contexto.roundRect(
@@ -428,31 +430,31 @@ function desenharJogo(progresso) {
       centroY - alturaCaixa / 2 + 3,
       larguraTexto,
       alturaCaixa,
-      10
+      12
     );
     contexto.fill();
 
-    // Etiqueta da capital
-    contexto.fillStyle = corCartao;
-    contexto.strokeStyle = corDestaque;
-    contexto.lineWidth = 2.5;
+    // Plaquinha da capital com cores básicas alegres
+    contexto.fillStyle = opcao.corEstilo.fundo;
+    contexto.strokeStyle = opcao.corEstilo.borda;
+    contexto.lineWidth = 3;
     contexto.beginPath();
     contexto.roundRect(
       centroX - larguraTexto / 2,
       centroY - alturaCaixa / 2,
       larguraTexto,
       alturaCaixa,
-      10
+      12
     );
     contexto.fill();
     contexto.stroke();
 
-    // Nome da capital
-    contexto.fillStyle = corTexto;
+    // Texto escuro bem legível sobre o fundo colorido claro
+    contexto.fillStyle = "#1e293b";
     contexto.fillText(opcao.texto, centroX, centroY);
   }
 
-  // Desenha o corpo contínuo e arredondado da cobrinha (estilo Google Snake)
+  // Desenha o corpo da cobrinha com listras coloridas
   if (cobrinha.length > 0) {
     const pontosInterpolados = cobrinha.map((atual, i) => {
       const ant = cobrinhaAnterior[i] || atual;
@@ -468,13 +470,18 @@ function desenharJogo(progresso) {
       };
     });
 
-    // Desenha cada segmento afinando levemente até a ponta da cauda
     for (let i = pontosInterpolados.length - 1; i >= 0; i--) {
       const ponto = pontosInterpolados[i];
       const fatorTamanho = Math.max(0.55, 1 - i * 0.035);
-      const raio = (tamanhoGrade * 0.48) * fatorTamanho;
+      const raio = (tamanhoGrade * 0.5) * fatorTamanho;
 
-      contexto.fillStyle = i % 2 === 0 ? corCobra : corCobraEscura;
+      // Alterna azul vivo, azul escuro e um detalhe amarelo a cada 3 gomos
+      if (i % 3 === 2) {
+        contexto.fillStyle = "#facc15";
+      } else {
+        contexto.fillStyle = i % 2 === 0 ? corCobra : corCobraEscura;
+      }
+
       contexto.beginPath();
       contexto.arc(ponto.x, ponto.y, raio, 0, Math.PI * 2);
       contexto.fill();
@@ -487,14 +494,14 @@ function desenharJogo(progresso) {
     // Linguinha vermelha animada
     if (!prefereMenosAnimacao && Math.sin(tempoGlobal / 140) > 0.2) {
       contexto.strokeStyle = "#ef4444";
-      contexto.lineWidth = 2.5;
+      contexto.lineWidth = 3;
       contexto.beginPath();
       contexto.moveTo(cabeca.x + dirOlhar.x * 10, cabeca.y + dirOlhar.y * 10);
       contexto.lineTo(cabeca.x + dirOlhar.x * 18, cabeca.y + dirOlhar.y * 18);
       contexto.stroke();
     }
 
-    // Dois olhinhos brancos com pupilas olhando na direção do movimento
+    // Dois olhinhos brancos com pupilas
     const perpX = -dirOlhar.y;
     const perpY = dirOlhar.x;
     const offsetFrente = 4;
@@ -506,17 +513,17 @@ function desenharJogo(progresso) {
 
       contexto.fillStyle = "#ffffff";
       contexto.beginPath();
-      contexto.arc(olhoX, olhoY, 4.5, 0, Math.PI * 2);
+      contexto.arc(olhoX, olhoY, 4.8, 0, Math.PI * 2);
       contexto.fill();
 
       contexto.fillStyle = "#0f172a";
       contexto.beginPath();
-      contexto.arc(olhoX + dirOlhar.x * 1.8, olhoY + dirOlhar.y * 1.8, 2.2, 0, Math.PI * 2);
+      contexto.arc(olhoX + dirOlhar.x * 1.8, olhoY + dirOlhar.y * 1.8, 2.3, 0, Math.PI * 2);
       contexto.fill();
     }
   }
 
-  // Atualiza e desenha partículas de celebração ao comer uma capital
+  // Confetes coloridos ao acertar
   for (let i = particulas.length - 1; i >= 0; i--) {
     const p = particulas[i];
     p.x += p.vx;
@@ -531,7 +538,7 @@ function desenharJogo(progresso) {
     contexto.globalAlpha = p.vida;
     contexto.fillStyle = p.cor;
     contexto.beginPath();
-    contexto.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    contexto.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
     contexto.fill();
     contexto.globalAlpha = 1;
   }
@@ -540,7 +547,7 @@ function desenharJogo(progresso) {
   if (aguardandoPrimeiroMovimento && jogoRodando) {
     contexto.fillStyle = corCartao;
     contexto.strokeStyle = corPrimaria;
-    contexto.lineWidth = 2.5;
+    contexto.lineWidth = 3;
     contexto.beginPath();
     contexto.roundRect(120, 345, 360, 36, 12);
     contexto.fill();
@@ -557,7 +564,6 @@ function mudarDirecao(novaX, novaY) {
   if (!jogoRodando) return;
 
   if (aguardandoPrimeiroMovimento) {
-    // Como a cobrinha começa virada para a direita, bloqueia só a seta da esquerda para não bater no próprio corpo
     if (novaX === -1 && novaY === 0) return;
     aguardandoPrimeiroMovimento = false;
     direcao = { x: novaX, y: novaY };
