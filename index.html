@@ -1,48 +1,74 @@
-<!doctype html>
-<html lang="pt-BR" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Modelo de Jogo — Jogos VR</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <div class="app">
-      <header class="top">
-        <div>
-          <span class="kicker">Modelo</span>
-          <h1 id="title">Clique no Alvo</h1>
-          <p class="subtitle">Troque este jogo pelo seu. O contrato já está pronto.</p>
-        </div>
-        <button id="restart" class="btn" type="button">Reiniciar</button>
-      </header>
-
-      <main>
-        <div class="hud">
-          <span class="pill">Alvos: <strong id="score">0</strong>/<span id="total">10</span></span>
-          <span class="pill">Tempo: <strong id="timer">0,0s</strong></span>
-        </div>
-
-        <div id="board" class="board" aria-label="Área do jogo">
-          <p id="start-hint" class="start-hint">Clique no alvo para começar</p>
-        </div>
-      </main>
-
-      <footer class="bottom">
-        <p>Este é o arquivo <code>game.js</code>. Leia os comentários e adapte.</p>
-      </footer>
-    </div>
-
-    <div id="result" class="overlay" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
-        <div class="modal-icon" aria-hidden="true">🎯</div>
-        <h2 id="result-title">Muito bem!</h2>
-        <p id="result-text">Você concluiu o jogo.</p>
-        <button id="play-again" class="btn btn-primary full" type="button">Jogar de novo</button>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoSnake - Jogo Educacional de Geografia</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container-principal">
+    <!-- Cabeçalho com placar, rodada e botão de tema -->
+    <header class="cabecalho">
+      <div class="info-jogo">
+        <span id="indicador-rodada" class="etiqueta">Rodada: 1/10</span>
+        <span id="indicador-pontos" class="etiqueta">Pontos: 0</span>
       </div>
-    </div>
+      <button id="botao-tema" class="botao-secundario" type="button" aria-label="Alternar tema claro ou escuro">
+        Tema Escuro
+      </button>
+    </header>
 
-    <script src="game.js"></script>
-  </body>
+    <!-- Painel onde aparece a pergunta (País ou Estado) -->
+    <section class="painel-desafio" aria-live="polite">
+      <p id="instrucao-pergunta" class="texto-apoio">Qual é a capital de:</p>
+      <h1 id="nome-lugar" class="titulo-lugar">Brasil</h1>
+    </section>
+
+    <!-- Área do tabuleiro com visual de mapa-múndi -->
+    <section class="area-tabuleiro">
+      <canvas id="tela-jogo" width="600" height="400" aria-label="Tabuleiro do jogo GeoSnake"></canvas>
+
+      <!-- Mensagem de explicação após cada acerto ou erro -->
+      <div id="caixa-feedback" class="sobreposicao escondido" role="alert">
+        <div class="cartao-mensagem">
+          <h2 id="titulo-feedback">Acertou!</h2>
+          <p id="texto-feedback">Brasília é a capital do Brasil.</p>
+          <button id="botao-proximo" class="botao-principal" type="button">Continuar</button>
+        </div>
+      </div>
+
+      <!-- Tela inicial antes de começar -->
+      <div id="tela-inicio" class="sobreposicao">
+        <div class="cartao-mensagem">
+          <h2>GeoSnake</h2>
+          <p>Guie a cobrinha até a <strong>capital certa</strong> do país ou estado mostrado no topo!</p>
+          <p class="dica-controles">Use as <strong>setas do teclado</strong> ou os <strong>botões abaixo</strong>.</p>
+          <button id="botao-comecar" class="botao-principal" type="button">Começar Jogo</button>
+        </div>
+      </div>
+
+      <!-- Tela final com a pontuação -->
+      <div id="tela-fim" class="sobreposicao escondido">
+        <div class="cartao-mensagem">
+          <h2>Fim de Jogo!</h2>
+          <p id="resumo-final">Você fez 0 de 100 pontos!</p>
+          <button id="botao-reiniciar" class="botao-principal" type="button">Jogar Novamente</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controles grandes para celular e tablet (mínimo 44px) -->
+    <nav class="controles-direcionais" aria-label="Controles da cobrinha">
+      <button id="btn-cima" class="botao-seta" type="button" aria-label="Mover para cima">▲</button>
+      <div class="linha-meio">
+        <button id="btn-esquerda" class="botao-seta" type="button" aria-label="Mover para esquerda">◀</button>
+        <button id="btn-baixo" class="botao-seta" type="button" aria-label="Mover para baixo">▼</button>
+        <button id="btn-direita" class="botao-seta" type="button" aria-label="Mover para direita">▶</button>
+      </div>
+    </nav>
+  </main>
+
+  <script src="game.js"></script>
+</body>
 </html>
